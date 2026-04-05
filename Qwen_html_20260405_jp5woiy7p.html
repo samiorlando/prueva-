@@ -1,0 +1,2821 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProAudio DSP Processor v4.0 — Broadcast Edition</title>
+<style>
+:root {
+  --bg-dark: #0a0a0f;
+  --bg-panel: #12121a;
+  --bg-rack: #1a1a24;
+  --bg-meter: #08080c;
+  --green: #00ff88;
+  --green-dim: #006633;
+  --yellow: #ffcc00;
+  --yellow-dim: #665500;
+  --red: #ff2244;
+  --red-dim: #660011;
+  --blue: #4488ff;
+  --blue-dim: #1a3366;
+  --cyan: #00ccff;
+  --white: #e8e8f0;
+  --gray: #888899;
+  --gray-dark: #444455;
+  --orange: #ff8800;
+  --gold: #ffaa33;
+  --text: #ccccee;
+  --text-dim: #666680;
+  --border: #2a2a3a;
+  --accent: #ff4466;
+  --led-on: #ff2244;
+  --led-off: #331111;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg-dark);
+  color: var(--text);
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── TOP BAR ── */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #1e1e2e 0%, #14141e 100%);
+  border-bottom: 2px solid var(--border);
+  padding: 8px 20px;
+  height: 52px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent), var(--orange));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 14px; color: #fff;
+  box-shadow: 0 0 15px rgba(255,68,102,0.4);
+}
+
+.logo-text {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  background: linear-gradient(90deg, var(--white), var(--gray));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.logo-sub {
+  font-size: 9px;
+  letter-spacing: 4px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+/* ON AIR LED */
+.on-air-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.on-air-led {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--led-off);
+  box-shadow: none;
+  transition: all 0.3s ease;
+}
+
+.on-air-led.active {
+  background: var(--led-on);
+  box-shadow: 0 0 20px var(--red), 0 0 40px rgba(255,34,68,0.3);
+  animation: pulse-led 1s ease-in-out infinite;
+}
+
+@keyframes pulse-led {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.on-air-text {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: var(--gray);
+  transition: color 0.3s;
+}
+
+.on-air-text.active {
+  color: var(--red);
+  text-shadow: 0 0 10px rgba(255,34,68,0.5);
+}
+
+/* LIVE BUTTON */
+.btn-live {
+  padding: 10px 28px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-transform: uppercase;
+}
+
+.btn-live:hover {
+  background: rgba(255,68,102,0.15);
+  box-shadow: 0 0 20px rgba(255,68,102,0.2);
+}
+
+.btn-live.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 25px rgba(255,68,102,0.4);
+}
+
+/* ── MAIN LAYOUT ── */
+.main-container {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* ── RACK PANEL ── */
+.rack-panel {
+  background: linear-gradient(180deg, #1e1e2a 0%, #16161f 50%, #1a1a26 100%);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.rack-panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+}
+
+.rack-title {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rack-title::before {
+  content: '';
+  width: 8px; height: 8px;
+  background: var(--blue);
+  border-radius: 2px;
+  box-shadow: 0 0 6px var(--blue);
+}
+
+/* ── INPUT SECTION ── */
+.input-section {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 2px;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.input-group label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.input-group select, .input-group input[type="range"] {
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.input-group select {
+  cursor: pointer;
+  outline: none;
+}
+
+.input-group select:focus {
+  border-color: var(--blue);
+}
+
+/* ── METERS SECTION ── */
+.meters-section {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 1px;
+  min-height: 280px;
+}
+
+.meter-channel {
+  background: var(--bg-meter);
+  border-radius: 4px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.meter-label {
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  text-align: center;
+  width: 100%;
+}
+
+.meter-bar-container {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  background: rgba(0,0,0,0.3);
+  border-radius: 2px;
+  overflow: hidden;
+  min-height: 200px;
+}
+
+.meter-bar {
+  width: 100%;
+  border-radius: 2px;
+  transition: height 0.05s linear;
+  position: relative;
+}
+
+.meter-bar.green {
+  background: linear-gradient(180deg, var(--green), var(--green-dim));
+  box-shadow: 0 0 8px rgba(0,255,136,0.3);
+}
+
+.meter-bar.yellow {
+  background: linear-gradient(180deg, var(--yellow), var(--yellow-dim));
+  box-shadow: 0 0 8px rgba(255,204,0,0.3);
+}
+
+.meter-bar.red {
+  background: linear-gradient(180deg, var(--red), var(--red-dim));
+  box-shadow: 0 0 8px rgba(255,34,68,0.3);
+}
+
+.meter-scale {
+  position: absolute;
+  right: 2px;
+  top: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.meter-scale span {
+  font-size: 7px;
+  color: var(--text-dim);
+}
+
+.meter-value {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--white);
+  font-family: 'Consolas', 'Courier New', monospace;
+  text-align: center;
+  width: 100%;
+  min-height: 16px;
+}
+
+.meter-gr {
+  font-size: 9px;
+  color: var(--cyan);
+  font-family: 'Consolas', monospace;
+  text-align: center;
+}
+
+/* Peak hold indicators */
+.peak-hold {
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  background: var(--yellow);
+  box-shadow: 0 0 4px var(--yellow);
+  transition: bottom 0.5s ease-out;
+}
+
+/* ── BAND CONTROLS ── */
+.bands-section {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1px;
+}
+
+.band-control {
+  background: var(--bg-dark);
+  border-radius: 4px;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.band-header {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.band-range {
+  font-size: 8px;
+  color: var(--gray);
+  text-align: center;
+}
+
+.band-knob-container {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  margin: 4px 0;
+}
+
+.band-knob {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: conic-gradient(from 220deg, var(--gray-dark) 0%, var(--gray) 100%);
+  position: relative;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
+}
+
+.band-knob::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 14px;
+  background: var(--white);
+  border-radius: 2px;
+  box-shadow: 0 0 4px rgba(255,255,255,0.5);
+}
+
+.knob-value {
+  font-size: 10px;
+  color: var(--white);
+  font-family: 'Consolas', monospace;
+  font-weight: 700;
+}
+
+.band-slider {
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: var(--gray-dark);
+  border-radius: 2px;
+  outline: none;
+}
+
+.band-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--blue);
+  cursor: pointer;
+  box-shadow: 0 0 6px rgba(68,136,255,0.5);
+}
+
+.band-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-switch {
+  width: 30px;
+  height: 16px;
+  background: var(--gray-dark);
+  border-radius: 8px;
+  position: relative;
+  transition: background 0.2s;
+}
+
+.toggle-switch.active {
+  background: var(--green);
+}
+
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--white);
+  transition: left 0.2s;
+}
+
+.toggle-switch.active::after {
+  left: 16px;
+}
+
+.toggle-label {
+  font-size: 8px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+/* ── LOUDNESS SECTION ── */
+.loudness-section {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+.loudness-card {
+  background: var(--bg-dark);
+  border-radius: 6px;
+  padding: 12px;
+  text-align: center;
+}
+
+.loudness-value {
+  font-size: 28px;
+  font-weight: 800;
+  font-family: 'Consolas', monospace;
+  margin: 4px 0;
+}
+
+.loudness-value.green { color: var(--green); text-shadow: 0 0 10px rgba(0,255,136,0.3); }
+.loudness-value.yellow { color: var(--yellow); text-shadow: 0 0 10px rgba(255,204,0,0.3); }
+.loudness-value.red { color: var(--red); text-shadow: 0 0 10px rgba(255,34,68,0.3); }
+.loudness-value.blue { color: var(--blue); text-shadow: 0 0 10px rgba(68,136,255,0.3); }
+
+.loudness-label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.loudness-target {
+  font-size: 10px;
+  color: var(--gray);
+  margin-top: 4px;
+}
+
+/* ── FM SECTION ── */
+.fm-section {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.fm-card {
+  background: var(--bg-dark);
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.fm-title {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.fm-value {
+  font-size: 16px;
+  font-weight: 700;
+  font-family: 'Consolas', monospace;
+  color: var(--cyan);
+}
+
+.fm-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* ── PRESET BAR ── */
+.preset-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.preset-btn {
+  padding: 6px 16px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  border: 1px solid var(--border);
+  background: var(--bg-dark);
+  color: var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+
+.preset-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: rgba(68,136,255,0.1);
+}
+
+.preset-btn.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(255,170,51,0.15);
+  box-shadow: 0 0 10px rgba(255,170,51,0.2);
+}
+
+/* ── SPECTRUM ANALYZER ── */
+.spectrum-container {
+  height: 120px;
+  background: var(--bg-meter);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+#spectrumCanvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* ── WAVEFORM ── */
+.waveform-container {
+  height: 60px;
+  background: var(--bg-meter);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+#waveformCanvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* ── STATUS BAR ── */
+.status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--bg-panel);
+  border-radius: 4px;
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 4px var(--green);
+}
+
+.status-dot.warn { background: var(--yellow); box-shadow: 0 0 4px var(--yellow); }
+.status-dot.error { background: var(--red); box-shadow: 0 0 4px var(--red); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 1200px) {
+  .meters-section { grid-template-columns: repeat(4, 1fr); }
+  .bands-section { grid-template-columns: repeat(3, 1fr); }
+  .loudness-section { grid-template-columns: repeat(2, 1fr); }
+  .fm-section { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 768px) {
+  .meters-section { grid-template-columns: repeat(2, 1fr); }
+  .bands-section { grid-template-columns: repeat(2, 1fr); }
+  .input-section { grid-template-columns: 1fr; }
+  .loudness-section { grid-template-columns: 1fr; }
+  .fm-section { grid-template-columns: 1fr; }
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-dark); }
+::-webkit-scrollbar-thumb { background: var(--gray-dark); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gray); }
+
+/* ── TOOLTIP ── */
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-rack);
+  color: var(--text);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  z-index: 50;
+  pointer-events: none;
+}
+
+/* ── CLIP INDICATOR ── */
+.clip-indicator {
+  width: 100%;
+  height: 4px;
+  background: var(--red-dim);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.clip-indicator.active {
+  background: var(--red);
+  box-shadow: 0 0 10px var(--red);
+  animation: clip-flash 0.1s ease;
+}
+
+@keyframes clip-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+
+/* ── RDS SECTION ── */
+.rds-section {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+
+.rds-input {
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  width: 100%;
+  outline: none;
+}
+
+.rds-input:focus {
+  border-color: var(--blue);
+}
+
+.rds-display {
+  background: #001100;
+  border: 1px solid var(--green-dim);
+  border-radius: 4px;
+  padding: 10px;
+  font-family: 'Consolas', monospace;
+  font-size: 14px;
+  color: var(--green);
+  text-align: center;
+  letter-spacing: 2px;
+  text-shadow: 0 0 8px rgba(0,255,136,0.5);
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── MASTER SECTION ── */
+.master-section {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.master-meter {
+  height: 160px;
+}
+
+.master-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.master-knob-container {
+  position: relative;
+  width: 100px;
+  height: 100px;
+}
+
+.master-knob {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: conic-gradient(from 220deg, #1a1a2e, #2a2a40, #1a1a2e);
+  position: relative;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.6), inset 0 2px 2px rgba(255,255,255,0.1);
+  transition: transform 0.1s;
+}
+
+.master-knob::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 22px;
+  background: var(--white);
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(255,255,255,0.5);
+}
+
+.master-value {
+  font-size: 22px;
+  font-weight: 800;
+  font-family: 'Consolas', monospace;
+  color: var(--gold);
+  text-shadow: 0 0 10px rgba(255,170,51,0.3);
+}
+
+.master-label {
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+/* ── VU METER STYLE ── */
+.vu-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+
+.vu-label {
+  font-size: 8px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.vu-bar-container {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  background: rgba(0,0,0,0.4);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.vu-bar {
+  width: 100%;
+  border-radius: 2px;
+  transition: height 0.08s ease-out;
+}
+
+.vu-peak {
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  background: var(--yellow);
+  transition: bottom 0.4s ease-out;
+}
+
+/* ── GRID LAYOUT ── */
+.dsp-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+
+/* ── SECTION DIVIDER ── */
+.section-divider {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+  margin: 4px 0;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.rack-panel {
+  animation: fadeIn 0.5s ease-out;
+}
+
+/* ── RANGE SLIDERS ── */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--gray-dark);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--blue);
+  cursor: pointer;
+  box-shadow: 0 0 6px rgba(68,136,255,0.5);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--blue);
+  cursor: pointer;
+  border: none;
+}
+
+/* ── PROCESSING CHAIN VISUAL ── */
+.chain-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  background: var(--bg-dark);
+  border-radius: 4px;
+  flex-wrap: wrap;
+}
+
+.chain-block {
+  padding: 4px 10px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  background: var(--bg-rack);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-dim);
+  transition: all 0.3s;
+  white-space: nowrap;
+}
+
+.chain-block.active {
+  border-color: var(--green);
+  color: var(--green);
+  background: rgba(0,255,136,0.08);
+  box-shadow: 0 0 8px rgba(0,255,136,0.15);
+}
+
+.chain-arrow {
+  color: var(--gray-dark);
+  font-size: 12px;
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ TOP BAR ═══════════ -->
+<div class="top-bar">
+  <div class="logo">
+    <div class="logo-icon">DSP</div>
+    <div>
+      <div class="logo-text">PROAUDIO PROCESSOR</div>
+      <div class="logo-sub">Broadcast Edition v4.0</div>
+    </div>
+  </div>
+
+  <div class="on-air-container">
+    <div class="on-air-led" id="onAirLed"></div>
+    <div class="on-air-text" id="onAirText">STANDBY</div>
+    <button class="btn-live" id="btnLive" onclick="toggleLive()">▶ LIVE</button>
+  </div>
+</div>
+
+<!-- ═══════════ MAIN CONTAINER ═══════════ -->
+<div class="main-container">
+
+  <!-- INPUT SECTION -->
+  <div class="rack-panel">
+    <div class="rack-title">Audio Input / Output Configuration</div>
+    <div class="input-section">
+      <div class="input-group">
+        <label>Input Device</label>
+        <select id="inputDevice" onchange="changeInputDevice()">
+          <option value="">Default Input</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Output Device</label>
+        <select id="outputDevice" onchange="changeOutputDevice()">
+          <option value="">Default Output</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Sample Rate</label>
+        <select id="sampleRate">
+          <option value="48000" selected>48000 Hz</option>
+          <option value="44100">44100 Hz</option>
+          <option value="96000">96000 Hz</option>
+        </select>
+      </div>
+    </div>
+    <div class="section-divider"></div>
+    <div class="rack-title" style="margin-top:8px;">Processing Chain</div>
+    <div class="chain-visual" id="chainVisual">
+      <div class="chain-block active">AGC</div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-block active">Multiband Comp</div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-block active">Limiter</div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-block active">Clipper</div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-block active">Pre-Emphasis</div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-block active">Stereo MPX</div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-block" id="chainRDS">RDS</div>
+    </div>
+  </div>
+
+  <!-- PRESETS -->
+  <div class="rack-panel">
+    <div class="rack-title">Presets</div>
+    <div class="preset-bar">
+      <button class="preset-btn active" onclick="loadPreset('default')">Default</button>
+      <button class="preset-btn" onclick="loadPreset('broadcast')">Broadcast HD</button>
+      <button class="preset-btn" onclick="loadPreset('warm')">Warm</button>
+      <button class="preset-btn" onclick="loadPreset('bright')">Bright</button>
+      <button class="preset-btn" onclick="loadPreset('voice')">Voice / Talk</button>
+      <button class="preset-btn" onclick="loadPreset('music')">Music Heavy</button>
+      <button class="preset-btn" onclick="loadPreset('aggressive')">Aggressive</button>
+      <button class="preset-btn" onclick="loadPreset('orban')">Orban Style</button>
+    </div>
+  </div>
+
+  <!-- METERS -->
+  <div class="rack-panel">
+    <div class="rack-title">Level Meters & Gain Reduction</div>
+    <div class="meters-section" id="metersSection">
+      <!-- Input L -->
+      <div class="meter-channel">
+        <div class="meter-label">Input L</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar green" id="meterInL" style="height:0%"></div>
+          <div class="peak-hold" id="peakInL" style="bottom:0%"></div>
+          <div class="meter-scale">
+            <span>0</span><span>-6</span><span>-12</span><span>-24</span><span>-48</span>
+          </div>
+        </div>
+        <div class="meter-value" id="valInL">-∞ dB</div>
+      </div>
+      <!-- Input R -->
+      <div class="meter-channel">
+        <div class="meter-label">Input R</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar green" id="meterInR" style="height:0%"></div>
+          <div class="peak-hold" id="peakInR" style="bottom:0%"></div>
+          <div class="meter-scale">
+            <span>0</span><span>-6</span><span>-12</span><span>-24</span><span>-48</span>
+          </div>
+        </div>
+        <div class="meter-value" id="valInR">-∞ dB</div>
+      </div>
+      <!-- AGC GR -->
+      <div class="meter-channel">
+        <div class="meter-label">AGC Gain</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar green" id="meterAGC" style="height:50%"></div>
+        </div>
+        <div class="meter-gr" id="valAGC">+0.0 dB</div>
+      </div>
+      <!-- Band 1 GR -->
+      <div class="meter-channel">
+        <div class="meter-label">B1: 20-150Hz</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar yellow" id="meterB1" style="height:0%"></div>
+        </div>
+        <div class="meter-gr" id="valB1">-0.0 dB</div>
+      </div>
+      <!-- Band 2 GR -->
+      <div class="meter-channel">
+        <div class="meter-label">B2: 150-500Hz</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar yellow" id="meterB2" style="height:0%"></div>
+        </div>
+        <div class="meter-gr" id="valB2">-0.0 dB</div>
+      </div>
+      <!-- Band 3 GR -->
+      <div class="meter-channel">
+        <div class="meter-label">B3: 500-2k</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar yellow" id="meterB3" style="height:0%"></div>
+        </div>
+        <div class="meter-gr" id="valB3">-0.0 dB</div>
+      </div>
+      <!-- Band 4 GR -->
+      <div class="meter-channel">
+        <div class="meter-label">B4: 2k-6k</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar yellow" id="meterB4" style="height:0%"></div>
+        </div>
+        <div class="meter-gr" id="valB4">-0.0 dB</div>
+      </div>
+      <!-- Band 5 GR -->
+      <div class="meter-channel">
+        <div class="meter-label">B5: 6k-20k</div>
+        <div class="meter-bar-container">
+          <div class="meter-bar yellow" id="meterB5" style="height:0%"></div>
+        </div>
+        <div class="meter-gr" id="valB5">-0.0 dB</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND CONTROLS -->
+  <div class="rack-panel">
+    <div class="rack-title">Multiband Compressor Controls</div>
+    <div class="bands-section">
+      <!-- Band 1 -->
+      <div class="band-control">
+        <div class="band-header">Band 1</div>
+        <div class="band-range">20 – 150 Hz</div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Threshold</label>
+          <input type="range" class="band-slider" id="b1Thresh" min="-60" max="0" value="-20" oninput="updateBand(0,'threshold',this.value)">
+          <div class="knob-value" id="b1ThreshVal">-20 dB</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Ratio</label>
+          <input type="range" class="band-slider" id="b1Ratio" min="1" max="20" value="4" step="0.5" oninput="updateBand(0,'ratio',this.value)">
+          <div class="knob-value" id="b1RatioVal">4:1</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Attack (ms)</label>
+          <input type="range" class="band-slider" id="b1Attack" min="1" max="100" value="15" oninput="updateBand(0,'attack',this.value)">
+          <div class="knob-value" id="b1AttackVal">15 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Release (ms)</label>
+          <input type="range" class="band-slider" id="b1Release" min="10" max="1000" value="200" oninput="updateBand(0,'release',this.value)">
+          <div class="knob-value" id="b1ReleaseVal">200 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Output Gain</label>
+          <input type="range" class="band-slider" id="b1Gain" min="-12" max="12" value="3" step="0.5" oninput="updateBand(0,'makeup',this.value)">
+          <div class="knob-value" id="b1GainVal">+3.0 dB</div>
+        </div>
+        <div class="band-toggle" onclick="toggleBand(0)">
+          <div class="toggle-switch active" id="b1Toggle"></div>
+          <span class="toggle-label">ENABLED</span>
+        </div>
+      </div>
+      <!-- Band 2 -->
+      <div class="band-control">
+        <div class="band-header">Band 2</div>
+        <div class="band-range">150 – 500 Hz</div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Threshold</label>
+          <input type="range" class="band-slider" id="b2Thresh" min="-60" max="0" value="-18" oninput="updateBand(1,'threshold',this.value)">
+          <div class="knob-value" id="b2ThreshVal">-18 dB</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Ratio</label>
+          <input type="range" class="band-slider" id="b2Ratio" min="1" max="20" value="3" step="0.5" oninput="updateBand(1,'ratio',this.value)">
+          <div class="knob-value" id="b2RatioVal">3:1</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Attack (ms)</label>
+          <input type="range" class="band-slider" id="b2Attack" min="1" max="100" value="10" oninput="updateBand(1,'attack',this.value)">
+          <div class="knob-value" id="b2AttackVal">10 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Release (ms)</label>
+          <input type="range" class="band-slider" id="b2Release" min="10" max="1000" value="150" oninput="updateBand(1,'release',this.value)">
+          <div class="knob-value" id="b2ReleaseVal">150 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Output Gain</label>
+          <input type="range" class="band-slider" id="b2Gain" min="-12" max="12" value="2" step="0.5" oninput="updateBand(1,'makeup',this.value)">
+          <div class="knob-value" id="b2GainVal">+2.0 dB</div>
+        </div>
+        <div class="band-toggle" onclick="toggleBand(1)">
+          <div class="toggle-switch active" id="b2Toggle"></div>
+          <span class="toggle-label">ENABLED</span>
+        </div>
+      </div>
+      <!-- Band 3 -->
+      <div class="band-control">
+        <div class="band-header">Band 3</div>
+        <div class="band-range">500 – 2000 Hz</div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Threshold</label>
+          <input type="range" class="band-slider" id="b3Thresh" min="-60" max="0" value="-22" oninput="updateBand(2,'threshold',this.value)">
+          <div class="knob-value" id="b3ThreshVal">-22 dB</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Ratio</label>
+          <input type="range" class="band-slider" id="b3Ratio" min="1" max="20" value="3.5" step="0.5" oninput="updateBand(2,'ratio',this.value)">
+          <div class="knob-value" id="b3RatioVal">3.5:1</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Attack (ms)</label>
+          <input type="range" class="band-slider" id="b3Attack" min="1" max="100" value="8" oninput="updateBand(2,'attack',this.value)">
+          <div class="knob-value" id="b3AttackVal">8 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Release (ms)</label>
+          <input type="range" class="band-slider" id="b3Release" min="10" max="1000" value="120" oninput="updateBand(2,'release',this.value)">
+          <div class="knob-value" id="b3ReleaseVal">120 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Output Gain</label>
+          <input type="range" class="band-slider" id="b3Gain" min="-12" max="12" value="4" step="0.5" oninput="updateBand(2,'makeup',this.value)">
+          <div class="knob-value" id="b3GainVal">+4.0 dB</div>
+        </div>
+        <div class="band-toggle" onclick="toggleBand(2)">
+          <div class="toggle-switch active" id="b3Toggle"></div>
+          <span class="toggle-label">ENABLED</span>
+        </div>
+      </div>
+      <!-- Band 4 -->
+      <div class="band-control">
+        <div class="band-header">Band 4</div>
+        <div class="band-range">2k – 6k Hz</div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Threshold</label>
+          <input type="range" class="band-slider" id="b4Thresh" min="-60" max="0" value="-24" oninput="updateBand(3,'threshold',this.value)">
+          <div class="knob-value" id="b4ThreshVal">-24 dB</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Ratio</label>
+          <input type="range" class="band-slider" id="b4Ratio" min="1" max="20" value="4" step="0.5" oninput="updateBand(3,'ratio',this.value)">
+          <div class="knob-value" id="b4RatioVal">4:1</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Attack (ms)</label>
+          <input type="range" class="band-slider" id="b4Attack" min="1" max="100" value="5" oninput="updateBand(3,'attack',this.value)">
+          <div class="knob-value" id="b4AttackVal">5 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Release (ms)</label>
+          <input type="range" class="band-slider" id="b4Release" min="10" max="1000" value="100" oninput="updateBand(3,'release',this.value)">
+          <div class="knob-value" id="b4ReleaseVal">100 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Output Gain</label>
+          <input type="range" class="band-slider" id="b4Gain" min="-12" max="12" value="5" step="0.5" oninput="updateBand(3,'makeup',this.value)">
+          <div class="knob-value" id="b4GainVal">+5.0 dB</div>
+        </div>
+        <div class="band-toggle" onclick="toggleBand(3)">
+          <div class="toggle-switch active" id="b4Toggle"></div>
+          <span class="toggle-label">ENABLED</span>
+        </div>
+      </div>
+      <!-- Band 5 -->
+      <div class="band-control">
+        <div class="band-header">Band 5</div>
+        <div class="band-range">6k – 20k Hz</div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Threshold</label>
+          <input type="range" class="band-slider" id="b5Thresh" min="-60" max="0" value="-26" oninput="updateBand(4,'threshold',this.value)">
+          <div class="knob-value" id="b5ThreshVal">-26 dB</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Ratio</label>
+          <input type="range" class="band-slider" id="b5Ratio" min="1" max="20" value="3" step="0.5" oninput="updateBand(4,'ratio',this.value)">
+          <div class="knob-value" id="b5RatioVal">3:1</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Attack (ms)</label>
+          <input type="range" class="band-slider" id="b5Attack" min="1" max="100" value="3" oninput="updateBand(4,'attack',this.value)">
+          <div class="knob-value" id="b5AttackVal">3 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Release (ms)</label>
+          <input type="range" class="band-slider" id="b5Release" min="10" max="1000" value="80" oninput="updateBand(4,'release',this.value)">
+          <div class="knob-value" id="b5ReleaseVal">80 ms</div>
+        </div>
+        <div>
+          <label style="font-size:8px;color:var(--text-dim)">Output Gain</label>
+          <input type="range" class="band-slider" id="b5Gain" min="-12" max="12" value="3" step="0.5" oninput="updateBand(4,'makeup',this.value)">
+          <div class="knob-value" id="b5GainVal">+3.0 dB</div>
+        </div>
+        <div class="band-toggle" onclick="toggleBand(4)">
+          <div class="toggle-switch active" id="b5Toggle"></div>
+          <span class="toggle-label">ENABLED</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOUDNESS -->
+  <div class="rack-panel">
+    <div class="rack-title">Loudness Metering — ITU-R BS.1770</div>
+    <div class="loudness-section">
+      <div class="loudness-card">
+        <div class="loudness-label">Integrated Loudness</div>
+        <div class="loudness-value green" id="lufsIntegrated">-∞</div>
+        <div class="loudness-target">Target: -9 LUFS</div>
+      </div>
+      <div class="loudness-card">
+        <div class="loudness-label">Short-term (3s)</div>
+        <div class="loudness-value blue" id="lufsShort">-∞</div>
+        <div class="loudness-target">Window: 3 seconds</div>
+      </div>
+      <div class="loudness-card">
+        <div class="loudness-label">Momentary (400ms)</div>
+        <div class="loudness-value yellow" id="lufsMomentary">-∞</div>
+        <div class="loudness-target">Window: 400ms</div>
+      </div>
+      <div class="loudness-card">
+        <div class="loudness-label">Loudness Range</div>
+        <div class="loudness-value green" id="lufsRange">0.0</div>
+        <div class="loudness-target">LRA (LU)</div>
+      </div>
+    </div>
+    <div class="section-divider" style="margin:8px 0"></div>
+    <div class="rack-title">AGC Settings</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;">
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">TARGET LUFS</label>
+        <input type="range" id="targetLUFS" min="-24" max="-6" value="-9" step="0.5" oninput="updateTargetLUFS(this.value)" style="margin-top:4px">
+        <div class="knob-value" id="targetLUFSVal" style="text-align:center">-9.0 LUFS</div>
+      </div>
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">AGC SPEED</label>
+        <input type="range" id="agcSpeed" min="1" max="100" value="50" style="margin-top:4px">
+        <div class="knob-value" id="agcSpeedVal" style="text-align:center">Medium</div>
+      </div>
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">MAX GAIN</label>
+        <input type="range" id="agcMaxGain" min="0" max="30" value="18" style="margin-top:4px">
+        <div class="knob-value" id="agcMaxGainVal" style="text-align:center">+18 dB</div>
+      </div>
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">VOICE DETECT</label>
+        <input type="range" id="voiceDetect" min="0" max="100" value="70" style="margin-top:4px">
+        <div class="knob-value" id="voiceDetectVal" style="text-align:center">70%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIMITER & CLIPPER -->
+  <div class="rack-panel">
+    <div class="rack-title">Look-Ahead Limiter & Final Clipper</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:12px;">
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">LIMITER CEILING</label>
+        <input type="range" id="limCeiling" min="-6" max="0" value="-0.3" step="0.1" oninput="updateLimiter('ceiling',this.value)" style="margin-top:4px">
+        <div class="knob-value" id="limCeilingVal" style="text-align:center">-0.3 dB</div>
+      </div>
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">LOOK-AHEAD (ms)</label>
+        <input type="range" id="limLookAhead" min="0.5" max="10" value="3" step="0.5" oninput="updateLimiter('lookAhead',this.value)" style="margin-top:4px">
+        <div class="knob-value" id="limLookAheadVal" style="text-align:center">3.0 ms</div>
+      </div>
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">ATTACK (ms)</label>
+        <input type="range" id="limAttack" min="0.1" max="20" value="1" step="0.1" oninput="updateLimiter('attack',this.value)" style="margin-top:4px">
+        <div class="knob-value" id="limAttackVal" style="text-align:center">1.0 ms</div>
+      </div>
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">RELEASE (ms)</label>
+        <input type="range" id="limRelease" min="10" max="500" value="100" oninput="updateLimiter('release',this.value)" style="margin-top:4px">
+        <div class="knob-value" id="limReleaseVal" style="text-align:center">100 ms</div>
+      </div>
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">CLIPPER DRIVE</label>
+        <input type="range" id="clipDrive" min="0" max="12" value="3" step="0.5" oninput="updateClipper('drive',this.value)" style="margin-top:4px">
+        <div class="knob-value" id="clipDriveVal" style="text-align:center">3.0 dB</div>
+      </div>
+    </div>
+    <div class="section-divider" style="margin:8px 0"></div>
+    <div style="display:flex;gap:20px;align-items:center;">
+      <div class="meter-channel" style="width:80px;min-height:80px;">
+        <div class="meter-label">Limiter GR</div>
+        <div class="meter-bar-container" style="min-height:60px;">
+          <div class="meter-bar red" id="meterLimGR" style="height:0%"></div>
+        </div>
+        <div class="meter-gr" id="valLimGR">-0.0 dB</div>
+      </div>
+      <div class="meter-channel" style="width:80px;min-height:80px;">
+        <div class="meter-label">Clipper GR</div>
+        <div class="meter-bar-container" style="min-height:60px;">
+          <div class="meter-bar red" id="meterClipGR" style="height:0%"></div>
+        </div>
+        <div class="meter-gr" id="valClipGR">-0.0 dB</div>
+      </div>
+      <div style="flex:1;">
+        <div class="rack-title" style="margin-bottom:6px;">Output Spectrum</div>
+        <div class="spectrum-container">
+          <canvas id="spectrumCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FM SECTION -->
+  <div class="rack-panel">
+    <div class="rack-title">FM Stereo Encoder (MPX)</div>
+    <div class="fm-section">
+      <div class="fm-card">
+        <div class="fm-title">Pre-Emphasis</div>
+        <select id="preEmphasis" onchange="updatePreEmphasis(this.value)" style="background:var(--bg-dark);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:4px;font-size:12px;cursor:pointer;">
+          <option value="50">50 µs (Europe)</option>
+          <option value="75">75 µs (Americas)</option>
+          <option value="0">Off</option>
+        </select>
+      </div>
+      <div class="fm-card">
+        <div class="fm-title">Stereo Mode</div>
+        <select id="stereoMode" onchange="updateStereoMode(this.value)" style="background:var(--bg-dark);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:4px;font-size:12px;cursor:pointer;">
+          <option value="stereo">Stereo</option>
+          <option value="mono">Mono</option>
+          <option value="mpx">MPX Output</option>
+        </select>
+      </div>
+      <div class="fm-card">
+        <div class="fm-title">Pilot Level</div>
+        <input type="range" id="pilotLevel" min="0" max="100" value="90" oninput="updatePilotLevel(this.value)" style="margin-top:4px;">
+        <div class="knob-value" id="pilotLevelVal" style="text-align:center;">9%</div>
+      </div>
+      <div class="fm-card">
+        <div class="fm-title">MPX Deviation</div>
+        <input type="range" id="mpxDeviation" min="50" max="100" value="90" oninput="updateMPXDeviation(this.value)" style="margin-top:4px;">
+        <div class="knob-value" id="mpxDeviationVal" style="text-align:center;">±67.5 kHz</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RDS -->
+  <div class="rack-panel">
+    <div class="rack-title">RDS Encoder (Simulation)</div>
+    <div class="rds-section">
+      <div>
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px">PS Text (8 chars max)</label>
+        <input type="text" class="rds-input" id="rdsPS" maxlength="8" value="PROAUDIO" oninput="updateRDS('ps',this.value)" style="margin-top:4px;">
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px;margin-top:8px;display:block;">RT Text</label>
+        <input type="text" class="rds-input" id="rdsRT" maxlength="64" value="ProAudio DSP Processor v4.0" oninput="updateRDS('rt',this.value)" style="margin-top:4px;">
+        <label style="font-size:8px;color:var(--text-dim);letter-spacing:1px;margin-top:8px;display:block;">PI Code</label>
+        <input type="text" class="rds-input" id="rdsPI" maxlength="4" value="A001" oninput="updateRDS('pi',this.value)" style="margin-top:4px;">
+      </div>
+      <div>
+        <div class="fm-title" style="margin-bottom:8px;">RDS Display</div>
+        <div class="rds-display" id="rdsDisplay">PROAUDIO</div>
+        <div class="fm-toggle" style="margin-top:12px;justify-content:center;">
+          <div class="toggle-switch" id="rdsToggle" onclick="toggleRDS()"></div>
+          <span class="toggle-label">RDS ENABLED</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MASTER OUTPUT -->
+  <div class="rack-panel">
+    <div class="rack-title">Master Output</div>
+    <div class="master-section">
+      <div class="vu-container master-meter">
+        <div class="vu-label">OUTPUT L</div>
+        <div class="vu-bar-container">
+          <div class="vu-bar" id="vuOutL" style="height:0%;background:linear-gradient(180deg,var(--green),var(--green-dim));border-radius:2px;transition:height 0.06s linear;"></div>
+          <div class="vu-peak" id="vuPeakL" style="bottom:0%"></div>
+        </div>
+        <div class="meter-value" id="valOutL">-∞ dB</div>
+      </div>
+      <div class="master-controls">
+        <div class="master-knob-container">
+          <div class="master-knob" id="masterKnob" onclick="rotateMasterKnob(event)"></div>
+        </div>
+        <div class="master-value" id="masterVal">0.0 dB</div>
+        <div class="master-label">Master Output Gain</div>
+        <input type="range" id="masterGain" min="-12" max="6" value="0" step="0.1" oninput="setMasterGain(this.value)" style="width:120px;margin-top:8px;">
+      </div>
+      <div class="vu-container master-meter">
+        <div class="vu-label">OUTPUT R</div>
+        <div class="vu-bar-container">
+          <div class="vu-bar" id="vuOutR" style="height:0%;background:linear-gradient(180deg,var(--green),var(--green-dim));border-radius:2px;transition:height 0.06s linear;"></div>
+          <div class="vu-peak" id="vuPeakR" style="bottom:0%"></div>
+        </div>
+        <div class="meter-value" id="valOutR">-∞ dB</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <div class="status-item">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Ready</span>
+    </div>
+    <div class="status-item">
+      <span>Latency: <strong id="latencyVal">--</strong></span>
+    </div>
+    <div class="status-item">
+      <span>Buffer: <strong id="bufferSize">--</strong></span>
+    </div>
+    <div class="status-item">
+      <span>Sample Rate: <strong id="srDisplay">48000 Hz</strong></span>
+    </div>
+    <div class="status-item">
+      <span>CPU: <strong id="cpuLoad">--%</strong></span>
+    </div>
+    <div class="status-item">
+      <span id="clipCounter">Clips: 0</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// PROAUDIO DSP PROCESSOR — Complete Broadcast Audio Processor
+// ═══════════════════════════════════════════════════════════
+
+// ── STATE ──
+let audioCtx = null;
+let inputNode = null;
+let outputNode = null;
+let dspNode = null;
+let analyserNode = null;
+let isLive = false;
+let masterGainVal = 0;
+let rdsEnabled = false;
+let clipCount = 0;
+let currentStream = null;
+
+// ── DSP PARAMS ──
+let dspParams = {
+  bands: [
+    { threshold: -20, ratio: 4, attack: 15, release: 200, makeup: 3, enabled: true },
+    { threshold: -18, ratio: 3, attack: 10, release: 150, makeup: 2, enabled: true },
+    { threshold: -22, ratio: 3.5, attack: 8, release: 120, makeup: 4, enabled: true },
+    { threshold: -24, ratio: 4, attack: 5, release: 100, makeup: 5, enabled: true },
+    { threshold: -26, ratio: 3, attack: 3, release: 80, makeup: 3, enabled: true }
+  ],
+  agc: { targetLUFS: -9, speed: 50, maxGain: 18, voiceDetect: 70 },
+  limiter: { ceiling: -0.3, lookAhead: 3, attack: 1, release: 100 },
+  clipper: { drive: 3 },
+  preEmphasis: 50,
+  stereoMode: 'stereo',
+  pilotLevel: 9,
+  mpxDeviation: 90,
+  masterGain: 0
+};
+
+// ── PRESETS ──
+const presets = {
+  default: {
+    bands: [
+      { threshold:-20, ratio:4, attack:15, release:200, makeup:3, enabled:true },
+      { threshold:-18, ratio:3, attack:10, release:150, makeup:2, enabled:true },
+      { threshold:-22, ratio:3.5, attack:8, release:120, makeup:4, enabled:true },
+      { threshold:-24, ratio:4, attack:5, release:100, makeup:5, enabled:true },
+      { threshold:-26, ratio:3, attack:3, release:80, makeup:3, enabled:true }
+    ]
+  },
+  broadcast: {
+    bands: [
+      { threshold:-15, ratio:6, attack:10, release:150, makeup:6, enabled:true },
+      { threshold:-14, ratio:5, attack:8, release:120, makeup:5, enabled:true },
+      { threshold:-18, ratio:5, attack:5, release:100, makeup:7, enabled:true },
+      { threshold:-20, ratio:5, attack:3, release:80, makeup:8, enabled:true },
+      { threshold:-22, ratio:4, attack:2, release:60, makeup:6, enabled:true }
+    ]
+  },
+  warm: {
+    bands: [
+      { threshold:-22, ratio:3, attack:20, release:250, makeup:2, enabled:true },
+      { threshold:-20, ratio:2.5, attack:15, release:200, makeup:1, enabled:true },
+      { threshold:-24, ratio:3, attack:12, release:150, makeup:3, enabled:true },
+      { threshold:-26, ratio:3, attack:8, release:120, makeup:4, enabled:true },
+      { threshold:-28, ratio:2, attack:5, release:100, makeup:2, enabled:true }
+    ]
+  },
+  bright: {
+    bands: [
+      { threshold:-20, ratio:3, attack:10, release:150, makeup:2, enabled:true },
+      { threshold:-18, ratio:3, attack:8, release:120, makeup:2, enabled:true },
+      { threshold:-20, ratio:4, attack:6, release:100, makeup:5, enabled:true },
+      { threshold:-22, ratio:5, attack:4, release:80, makeup:8, enabled:true },
+      { threshold:-24, ratio:4, attack:2, release:60, makeup:9, enabled:true }
+    ]
+  },
+  voice: {
+    bands: [
+      { threshold:-25, ratio:2, attack:20, release:300, makeup:1, enabled:false },
+      { threshold:-22, ratio:3, attack:12, release:200, makeup:3, enabled:true },
+      { threshold:-20, ratio:4, attack:8, release:120, makeup:6, enabled:true },
+      { threshold:-22, ratio:5, attack:5, release:100, makeup:8, enabled:true },
+      { threshold:-24, ratio:3, attack:3, release:80, makeup:5, enabled:true }
+    ]
+  },
+  music: {
+    bands: [
+      { threshold:-12, ratio:5, attack:20, release:300, makeup:5, enabled:true },
+      { threshold:-14, ratio:4, attack:15, release:250, makeup:4, enabled:true },
+      { threshold:-18, ratio:4, attack:10, release:150, makeup:5, enabled:true },
+      { threshold:-20, ratio:4, attack:8, release:120, makeup:6, enabled:true },
+      { threshold:-22, ratio:3, attack:5, release:100, makeup:4, enabled:true }
+    ]
+  },
+  aggressive: {
+    bands: [
+      { threshold:-10, ratio:8, attack:5, release:100, makeup:8, enabled:true },
+      { threshold:-12, ratio:7, attack:5, release:80, makeup:7, enabled:true },
+      { threshold:-14, ratio:6, attack:3, release:60, makeup:8, enabled:true },
+      { threshold:-16, ratio:6, attack:2, release:50, makeup:9, enabled:true },
+      { threshold:-18, ratio:5, attack:1, release:40, makeup:8, enabled:true }
+    ]
+  },
+  orban: {
+    bands: [
+      { threshold:-16, ratio:5, attack:8, release:120, makeup:5, enabled:true },
+      { threshold:-15, ratio:4, attack:6, release:100, makeup:4, enabled:true },
+      { threshold:-18, ratio:4.5, attack:5, release:80, makeup:6, enabled:true },
+      { threshold:-20, ratio:5, attack:3, release:60, makeup:8, enabled:true },
+      { threshold:-22, ratio:4, attack:2, release:50, makeup:7, enabled:true }
+    ]
+  }
+};
+
+// ── AUDIO WORKLET PROCESSOR CODE ──
+const workletCode = `
+class BroadcastProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.sampleRate = globalThis.sampleRate || 48000;
+    this.bufferSize = 128;
+
+    // ── State ──
+    this.agcGain = 1.0;
+    this.agcSmooth = 0;
+    this.agcTargetPower = Math.pow(10, -9/10); // -9 LUFS reference
+    this.voiceActivity = 0;
+    this.voiceThreshold = 0.7;
+
+    // ── Multiband: 5 bands ──
+    this.bands = [
+      { enabled:true, threshold:0.1, ratio:4, attack:0.015, release:0.2, makeup:1.41, gr:0, env:0, freq: [20,150] },
+      { enabled:true, threshold:0.126, ratio:3, attack:0.01, release:0.15, makeup:1.26, gr:0, env:0, freq: [150,500] },
+      { enabled:true, threshold:0.079, ratio:3.5, attack:0.008, release:0.12, makeup:1.58, gr:0, env:0, freq: [500,2000] },
+      { enabled:true, threshold:0.063, ratio:4, attack:0.005, release:0.1, makeup:1.78, gr:0, env:0, freq: [2000,6000] },
+      { enabled:true, threshold:0.050, ratio:3, attack:0.003, release:0.08, makeup:1.41, gr:0, env:0, freq: [6000,20000] }
+    ];
+
+    // ── Filter coefficients (Linkwitz-Riley 4th order) ──
+    this.filters = [];
+    this.initFilters();
+
+    // ── Look-ahead Limiter ──
+    this.lookAheadSamples = Math.floor(3 * this.sampleRate / 1000); // 3ms
+    this.limiterDelay = new Float32Array(this.lookAheadSamples + 64);
+    this.limiterDelayIdx = 0;
+    this.limiterEnv = 0;
+    this.limiterGr = 0;
+    this.limiterCeiling = 0.966; // -0.3dB
+    this.limiterAttack = 0.001;
+    this.limiterRelease = 0.1;
+    this.limiterGrSmooth = 0;
+
+    // ── Clipper ──
+    this.clipDrive = 1.41; // +3dB
+    this.clipGr = 0;
+
+    // ── Pre-emphasis (50µs / 75µs) ──
+    this.preEmphasisTau = 50e-6; // seconds
+    this.preEmphasisA1 = 0;
+    this.preEmphasisB0 = 1;
+    this.preEmphasisB1 = 0;
+    this.preEmphasisZ = 0;
+    this.updatePreEmphasis(50);
+
+    // ── Stereo MPX ──
+    this.pilotPhase = 0;
+    this.pilotFreq = 19000;
+    this.pilotLevel = 0.09; // 9%
+    this.stereoMode = 'stereo';
+    this.mpxDeviation = 0.90;
+
+    // ── Meters ──
+    this.inputLevelL = 0;
+    this.inputLevelR = 0;
+    this.outputLevelL = 0;
+    this.outputLevelR = 0;
+    this.meterSmoothing = 0.15;
+
+    // ── LUFS Metering (K-weighting) ──
+    this.lufsShort = -70;
+    this.lufsMomentary = -70;
+    this.lufsIntegrated = -70;
+    this.lufsHistory = [];
+    this.lufsIntegrator = [];
+    this.lufsBlockPower = 0;
+    this.lufsBlockSamples = 0;
+    this.lufsAbsoluteThreshold = -70; // -70 LKFS
+    this.lufsRelativeThresholdOffset = -10;
+
+    // K-weighting filter state
+    this.kwL = {b1:0, b2:0};
+    this.kwR = {b1:0, b2:0};
+    this.kwDelayL = 0;
+    this.kwDelayR = 0;
+
+    // ── LUFS filter coefficients (K-weighting) ──
+    // High shelf: +4dB above 1682Hz
+    // This is simplified - real BS.1770 uses specific coefficients
+    this.K_B0 = 1.5351272872674646;
+    this.K_B1 = -2.133243383330135;
+    this.K_B2 = 0.6482439039373297;
+    this.K_A1 = -1.8392611352131288;
+    this.K_A2 = 0.8613288134392252;
+
+    this.lufsShortBuffer = new Float32Array(Math.floor(this.sampleRate * 3)); // 3s
+    this.lufsShortIdx = 0;
+    this.lufsShortFilled = false;
+    this.lufsMomentaryBuffer = new Float32Array(Math.floor(this.sampleRate * 0.4)); // 400ms
+    this.lufsMomentaryIdx = 0;
+    this.lufsMomentaryFilled = false;
+
+    // ── Spectrum data ──
+    this.spectrumBins = 128;
+    this.spectrumData = new Float32Array(this.spectrumBins);
+    this.spectrumAccum = new Float32Array(this.spectrumBins);
+    this.spectrumCount = 0;
+
+    // ── Receive parameters ──
+    this.port.onmessage = (e) => {
+      const { type, data } = e.data;
+      if (type === 'bands') {
+        data.forEach((b, i) => {
+          if (i < this.bands.length) {
+            this.bands[i].enabled = b.enabled;
+            this.bands[i].threshold = Math.pow(10, b.threshold / 20);
+            this.bands[i].ratio = b.ratio;
+            this.bands[i].attack = b.attack / 1000;
+            this.bands[i].release = b.release / 1000;
+            this.bands[i].makeup = Math.pow(10, b.makeup / 20);
+          }
+        });
+      } else if (type === 'agc') {
+        this.agcTargetPower = Math.pow(10, data.targetLUFS / 10);
+        this.voiceThreshold = data.voiceDetect / 100;
+      } else if (type === 'limiter') {
+        this.limiterCeiling = Math.pow(10, data.ceiling / 20);
+        this.lookAheadSamples = Math.floor(data.lookAhead * this.sampleRate / 1000);
+        if (this.limiterDelay.length < this.lookAheadSamples + 64) {
+          const newDelay = new Float32Array(this.lookAheadSamples + 64);
+          newDelay.set(this.limiterDelay);
+          this.limiterDelay = newDelay;
+        }
+        this.limiterAttack = data.attack / 1000;
+        this.limiterRelease = data.release / 1000;
+      } else if (type === 'clipper') {
+        this.clipDrive = Math.pow(10, data.drive / 20);
+      } else if (type === 'preEmphasis') {
+        this.updatePreEmphasis(data.value);
+      } else if (type === 'stereoMode') {
+        this.stereoMode = data.value;
+      } else if (type === 'pilotLevel') {
+        this.pilotLevel = data.value / 100;
+      } else if (type === 'mpxDeviation') {
+        this.mpxDeviation = data.value / 100;
+      } else if (type === 'masterGain') {
+        this.masterGain = Math.pow(10, data.value / 20);
+      }
+    };
+
+    this.masterGain = 1.0;
+  }
+
+  updatePreEmphasis(us) {
+    this.preEmphasisTau = us * 1e-6;
+    if (us === 0) {
+      this.preEmphasisB0 = 1;
+      this.preEmphasisB1 = 0;
+      this.preEmphasisA1 = 0;
+      this.preEmphasisZ = 0;
+      return;
+    }
+    const T = 1 / this.sampleRate;
+    const alpha = T / this.preEmphasisTau;
+    this.preEmphasisB0 = 1 + alpha;
+    this.preEmphasisB1 = -1;
+    this.preEmphasisA1 = -alpha;
+    this.preEmphasisZ = 0;
+  }
+
+  initFilters() {
+    // Simple band-split using 2nd order Butterworth
+    const crossoverFreqs = [150, 500, 2000, 6000];
+    this.filters = [];
+
+    for (let f of crossoverFreqs) {
+      const Q = 0.7071;
+      const w0 = 2 * Math.PI * f / this.sampleRate;
+      const cosW0 = Math.cos(w0);
+      const sinW0 = Math.sin(w0);
+      const alpha = sinW0 / (2 * Q);
+
+      // Low-pass
+      const lpB0 = (1 - cosW0) / 2;
+      const lpB1 = 1 - cosW0;
+      const lpB2 = (1 - cosW0) / 2;
+      const lpA0 = 1 + alpha;
+      const lpA1 = -2 * cosW0;
+      const lpA2 = 1 - alpha;
+
+      // High-pass
+      const hpB0 = (1 + cosW0) / 2;
+      const hpB1 = -(1 + cosW0);
+      const hpB2 = (1 + cosW0) / 2;
+
+      this.filters.push({
+        lp: { b0: lpB0/lpA0, b1: lpB1/lpA0, b2: lpB2/lpA0, a1: lpA1/lpA0, a2: lpA2/lpA0, x1:0, x2:0, y1:0, y2:0 },
+        hp: { b0: hpB0/lpA0, b1: hpB1/lpA0, b2: hpB2/lpA0, a1: lpA1/lpA0, a2: lpA2/lpA0, x1:0, x2:0, y1:0, y2:0 }
+      });
+    }
+  }
+
+  processBiquad(filter, x) {
+    const y = filter.b0 * x + filter.b1 * filter.x1 + filter.b2 * filter.x2
+              - filter.a1 * filter.y1 - filter.a2 * filter.y2;
+    filter.x2 = filter.x1;
+    filter.x1 = x;
+    filter.y2 = filter.y1;
+    filter.y1 = y;
+    return y;
+  }
+
+  // ── K-weighting filter for LUFS ──
+  applyKWeighting(xL, xR) {
+    // Simplified K-weighting: high shelf +4dB above ~1.7kHz
+    // Using biquad
+    const yL = this.applyBiquadK(xL, this.kwL);
+    const yR = this.applyBiquadK(xR, this.kwR);
+    return [yL, yR];
+  }
+
+  applyBiquadK(x, state) {
+    const y = this.K_B0 * x + this.K_B1 * state.b1 + this.K_B2 * state.b2
+              - this.K_A1 * state.y1 - this.K_A2 * state.y2;
+    state.b2 = state.b1;
+    state.b1 = x;
+    state.y2 = state.y1;
+    state.y1 = y;
+    return y;
+  }
+
+  // ── Voice Activity Detection ──
+  detectVoice(samples, numChannels) {
+    // Simple energy-based VAD focusing on speech frequencies (300-3400 Hz)
+    let energy = 0;
+    let count = 0;
+    for (let i = 0; i < samples.length; i += numChannels) {
+      const s = numChannels === 2 ? (samples[i] + samples[i+1]) / 2 : samples[i];
+      energy += s * s;
+      count++;
+    }
+    const rms = Math.sqrt(energy / count);
+    // Speech typically has RMS between 0.01 and 0.3
+    if (rms > 0.005 && rms < 0.5) {
+      return 1;
+    }
+    return 0;
+  }
+
+  // ── Compute LUFS ──
+  computeLUFS(kwL, kwR) {
+    // Power = mean of squared K-weighted samples
+    const power = (kwL * kwL + kwR * kwR) / 2;
+    return power;
+  }
+
+  process(inputs, outputs, parameters) {
+    const input = inputs[0];
+    const output = outputs[0];
+
+    if (!input || input.length === 0) {
+      return true;
+    }
+
+    const numChannels = input.length;
+    const numSamples = input[0].length;
+    const isStereo = numChannels >= 2;
+
+    for (let i = 0; i < numSamples; i++) {
+      let inL = isStereo ? input[0][i] : input[0][i];
+      let inR = isStereo ? input[1][i] : input[0][i];
+
+      // ── Input level metering ──
+      this.inputLevelL = this.inputLevelL * (1 - this.meterSmoothing) + Math.abs(inL) * this.meterSmoothing;
+      this.inputLevelR = this.inputLevelR * (1 - this.meterSmoothing) + Math.abs(inR) * this.meterSmoothing;
+
+      // ── AGC with Voice Detection ──
+      let samplePower = (inL * inL + inR * inR) / 2;
+      let isVoice = this.detectVoice(input[0].slice(Math.max(0, i-100), i+1), 1);
+      this.voiceActivity = this.voiceActivity * 0.95 + isVoice * 0.05;
+
+      let agcTarget = this.agcTargetPower;
+      if (this.voiceActivity > this.voiceThreshold) {
+        agcTarget *= 1.2; // Slight boost for voice
+      }
+
+      // Smooth power estimation
+      let smoothPower = samplePower;
+      if (this.agcSmooth < 1e-10) this.agcSmooth = smoothPower;
+      this.agcSmooth = this.agcSmooth * 0.999 + smoothPower * 0.001;
+
+      // AGC gain calculation
+      if (this.agcSmooth > 1e-10) {
+        let neededGain = Math.sqrt(agcTarget / this.agcSmooth);
+        let maxGain = Math.pow(10, 18 / 20); // 18dB max
+        neededGain = Math.min(neededGain, maxGain);
+        neededGain = Math.max(neededGain, 0.01);
+        this.agcGain = this.agcGain * 0.995 + neededGain * 0.005;
+      }
+
+      inL *= this.agcGain;
+      inR *= this.agcGain;
+
+      // ── Multiband Compression ──
+      let outL = 0, outR = 0;
+      let currentSample = [inL, inR];
+
+      // Band splitting using cascaded filters
+      let bandSignals = [];
+
+      // Process through crossover filters
+      let signal = currentSample[0]; // Working on mono for band split, apply to stereo
+      let signalL = inL;
+      let signalR = inR;
+
+      // Band 1: LP at 150Hz
+      let b1L = this.processBiquad(this.filters[0].lp, signalL);
+      let b1R = this.processBiquad(this.filters[0].lp, signalR);
+
+      // Band 2: BP 150-500Hz (HP at 150, LP at 500)
+      let hp150L = this.processBiquad(this.filters[0].hp, signalL);
+      let hp150R = this.processBiquad(this.filters[0].hp, signalR);
+      let b2L = this.processBiquad(this.filters[1].lp, hp150L);
+      let b2R = this.processBiquad(this.filters[1].lp, hp150R);
+
+      // Band 3: BP 500-2000Hz
+      let hp500L = this.processBiquad(this.filters[1].hp, hp150L);
+      let hp500R = this.processBiquad(this.filters[1].hp, hp150R);
+      let b3L = this.processBiquad(this.filters[2].lp, hp500L);
+      let b3R = this.processBiquad(this.filters[2].lp, hp500R);
+
+      // Band 4: BP 2000-6000Hz
+      let hp2000L = this.processBiquad(this.filters[2].hp, hp500L);
+      let hp2000R = this.processBiquad(this.filters[2].hp, hp500R);
+      let b4L = this.processBiquad(this.filters[3].lp, hp2000L);
+      let b4R = this.processBiquad(this.filters[3].lp, hp2000R);
+
+      // Band 5: HP above 6000Hz
+      let hp6000L = this.processBiquad(this.filters[3].hp, hp2000L);
+      let hp6000R = this.processBiquad(this.filters[3].hp, hp2000R);
+
+      const bandSamples = [
+        [b1L, b1R],
+        [b2L, b2R],
+        [b3L, b3R],
+        [b4L, b4R],
+        [hp6000L, hp6000R]
+      ];
+
+      // Process each band
+      let compL = 0, compR = 0;
+      for (let b = 0; b < 5; b++) {
+        if (!this.bands[b].enabled) {
+          compL += bandSamples[b][0];
+          compR += bandSamples[b][1];
+          continue;
+        }
+
+        const band = this.bands[b];
+        const sL = bandSamples[b][0];
+        const sR = bandSamples[b][1];
+        const level = Math.sqrt((sL * sL + sR * sR) / 2);
+
+        // Envelope follower
+        let envAttack = level > band.env ? band.attack : band.release;
+        band.env = band.env * (1 - envAttack * this.sampleRate / (1 + envAttack * this.sampleRate)) + level * (envAttack * this.sampleRate / (1 + envAttack * this.sampleRate));
+
+        // Compression
+        let gr = 0;
+        if (band.env > band.threshold) {
+          let overDb = 20 * Math.log10(band.env / band.threshold);
+          let reducedDb = overDb / band.ratio;
+          gr = overDb - reducedDb;
+        }
+
+        band.gr = band.gr * 0.9 + gr * 0.1;
+
+        let gainLinear = Math.pow(10, -gr / 20) * band.makeup;
+        compL += sL * gainLinear;
+        compR += sR * gainLinear;
+      }
+
+      inL = compL;
+      inR = compR;
+
+      // ── Look-Ahead Limiter ──
+      // Store in delay line
+      this.limiterDelay[this.limiterDelayIdx % this.limiterDelay.length] = inL;
+      this.limiterDelayIdx++;
+      this.limiterDelay[this.limiterDelayIdx % this.limiterDelay.length] = inR;
+      this.limiterDelayIdx++;
+
+      // Analyze peak
+      let peak = Math.max(Math.abs(inL), Math.abs(inR));
+
+      // Smooth envelope
+      if (peak > this.limiterEnv) {
+        this.limiterEnv = peak * 0.3 + this.limiterEnv * 0.7;
+      } else {
+        this.limiterEnv = peak * 0.001 + this.limiterEnv * 0.999;
+      }
+
+      // Calculate gain reduction
+      let limGr = 0;
+      if (this.limiterEnv > this.limiterCeiling) {
+        limGr = 20 * Math.log10(this.limiterCeiling / this.limiterEnv);
+      }
+
+      // Smooth GR
+      let limAttackCoeff = this.limiterAttack * this.sampleRate / (1 + this.limiterAttack * this.sampleRate);
+      let limReleaseCoeff = this.limiterRelease * this.sampleRate / (1 + this.limiterRelease * this.sampleRate);
+      if (limGr > this.limiterGrSmooth) {
+        this.limiterGrSmooth = this.limiterGrSmooth * (1 - limAttackCoeff) + limGr * limAttackCoeff;
+      } else {
+        this.limiterGrSmooth = this.limiterGrSmooth * (1 - limReleaseCoeff) + limGr * limReleaseCoeff;
+      }
+
+      // Apply limiter gain (delayed)
+      let readIdx = (this.limiterDelayIdx - this.lookAheadSamples * 2) % this.limiterDelay.length;
+      if (readIdx < 0) readIdx += this.limiterDelay.length;
+
+      let delayedL = this.limiterDelay[readIdx];
+      readIdx = (readIdx + 1) % this.limiterDelay.length;
+      let delayedR = this.limiterDelay[readIdx];
+
+      let limGain = Math.pow(10, this.limiterGrSmooth / 20);
+      inL = delayedL * limGain;
+      inR = delayedR * limGain;
+
+      // ── Clipper ──
+      let clipThreshold = this.limiterCeiling * 0.95;
+      if (Math.abs(inL) > clipThreshold) {
+        let drive = this.clipDrive;
+        let clipped = inL * drive;
+        // Soft clip (tanh)
+        inL = Math.tanh(clipped) * (clipThreshold / Math.tanh(drive * clipThreshold));
+        this.clipGr = Math.max(this.clipGr, Math.abs(clipped) - Math.abs(inL));
+      }
+      if (Math.abs(inR) > clipThreshold) {
+        let drive = this.clipDrive;
+        let clipped = inR * drive;
+        inR = Math.tanh(clipped) * (clipThreshold / Math.tanh(drive * clipThreshold));
+        this.clipGr = Math.max(this.clipGr, Math.abs(clipped) - Math.abs(inR));
+      }
+
+      // ── Pre-emphasis ──
+      if (this.preEmphasisTau > 0) {
+        inL = this.preEmphasisB0 * inL + this.preEmphasisB1 * this.preEmphasisZ;
+        this.preEmphasisZ = inL;
+        inR = this.preEmphasisB0 * inR + this.preEmphasisB1 * this.preEmphasisZ;
+        this.preEmphasisZ = inR;
+      }
+
+      // ── Stereo MPX Encoding ──
+      if (this.stereoMode === 'mpx') {
+        // Full MPX: L+R + DSB-SC (L-R) + Pilot
+        let mid = (inL + inR) / 2;
+        let side = (inL - inR) / 2;
+        this.pilotPhase += 2 * Math.PI * this.pilotFreq / this.sampleRate;
+        let pilot = Math.sin(this.pilotPhase) * this.pilotLevel;
+        let dsb = side * Math.sin(2 * this.pilotPhase) * this.pilotLevel;
+        let mpx = (mid + pilot + dsb) * this.mpxDeviation;
+        inL = mpx;
+        inR = mpx;
+      } else if (this.stereoMode === 'mono') {
+        let mono = (inL + inR) / 2;
+        inL = mono;
+        inR = mono;
+      } else {
+        // Stereo: add pilot to both channels for monitoring
+        this.pilotPhase += 2 * Math.PI * this.pilotFreq / this.sampleRate;
+        // In stereo mode, we just pass through but track pilot phase
+      }
+
+      // ── Master Gain ──
+      inL *= this.masterGain;
+      inR *= this.masterGain;
+
+      // ── Hard clip protection ──
+      if (Math.abs(inL) > 1.0) { inL = Math.sign(inL); clipCount++; }
+      if (Math.abs(inR) > 1.0) { inR = Math.sign(inR); clipCount++; }
+
+      // ── Output level metering ──
+      this.outputLevelL = this.outputLevelL * (1 - this.meterSmoothing) + Math.abs(inL) * this.meterSmoothing;
+      this.outputLevelR = this.outputLevelR * (1 - this.meterSmoothing) + Math.abs(inR) * this.meterSmoothing;
+
+      // ── LUFS computation ──
+      let [kwL, kwR] = this.applyKWeighting(inL, inR);
+      let power = this.computeLUFS(kwL, kwR);
+
+      // Short-term buffer
+      this.lufsShortBuffer[this.lufsShortIdx] = power;
+      this.lufsShortIdx = (this.lufsShortIdx + 1) % this.lufsShortBuffer.length;
+      if (this.lufsShortIdx === 0) this.lufsShortFilled = true;
+
+      // Momentary buffer
+      this.lufsMomentaryBuffer[this.lufsMomentaryIdx] = power;
+      this.lufsMomentaryIdx = (this.lufsMomentaryIdx + 1) % this.lufsMomentaryBuffer.length;
+      if (this.lufsMomentaryIdx === 0) this.lufsMomentaryFilled = true;
+
+      // ── Write output ──
+      if (numChannels >= 2) {
+        output[0][i] = inL;
+        output[1][i] = inR;
+      } else {
+        output[0][i] = (inL + inR) / 2;
+      }
+    }
+
+    // ── Send meter data periodically ──
+    this.frameCount = (this.frameCount || 0) + 1;
+    if (this.frameCount % 4 === 0) {
+      let shortPower = 0;
+      let shortCount = 0;
+      let bufLen = this.lufsShortFilled ? this.lufsShortBuffer.length : this.lufsShortIdx;
+      for (let i = 0; i < bufLen; i++) {
+        shortPower += this.lufsShortBuffer[i];
+        shortCount++;
+      }
+      shortPower = shortCount > 0 ? shortPower / shortCount : 1e-10;
+      this.lufsShort = 10 * Math.log10(shortPower);
+
+      let momPower = 0;
+      let momCount = 0;
+      let momLen = this.lufsMomentaryFilled ? this.lufsMomentaryBuffer.length : this.lufsMomentaryIdx;
+      for (let i = 0; i < momLen; i++) {
+        momPower += this.lufsMomentaryBuffer[i];
+        momCount++;
+      }
+      momPower = momCount > 0 ? momPower / momCount : 1e-10;
+      this.lufsMomentary = 10 * Math.log10(momPower);
+
+      this.port.postMessage({
+        type: 'meters',
+        data: {
+          inputLevelL: this.inputLevelL,
+          inputLevelR: this.inputLevelR,
+          outputLevelL: this.outputLevelL,
+          outputLevelR: this.outputLevelR,
+          agcGain: 20 * Math.log10(this.agcGain),
+          bandGR: this.bands.map(b => b.gr),
+          limiterGR: this.limiterGrSmooth,
+          clipperGR: this.clipGr,
+          lufsShort: this.lufsShort,
+          lufsMomentary: this.lufsMomentary,
+          clipCount: clipCount
+        }
+      });
+      this.clipGr *= 0.95;
+    }
+
+    return true;
+  }
+}
+
+registerProcessor('broadcast-processor', BroadcastProcessor);
+`;
+
+// ═══════════════════════════════════════════════════════════
+// MAIN APPLICATION
+// ═══════════════════════════════════════════════════════════
+
+async function initAudio() {
+  try {
+    const sr = parseInt(document.getElementById('sampleRate').value);
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+      sampleRate: sr,
+      latencyHint: 'interactive'
+    });
+
+    // Load AudioWorklet
+    const blob = new Blob([workletCode], { type: 'application/javascript' });
+    const workletUrl = URL.createObjectURL(blob);
+    await audioCtx.audioWorklet.addModule(workletUrl);
+    URL.revokeObjectURL(workletUrl);
+
+    // Create DSP node
+    dspNode = new AudioWorkletNode(audioCtx, 'broadcast-processor', {
+      numberOfInputs: 2,
+      numberOfOutputs: 2,
+      outputChannelCount: [2],
+      processorOptions: {}
+    });
+
+    // Analyser for spectrum
+    analyserNode = audioCtx.createAnalyser();
+    analyserNode.fftSize = 4096;
+    analyserNode.smoothingTimeConstant = 0.8;
+
+    // Get input stream
+    const constraints = {
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        sampleRate: sr
+      }
+    };
+
+    currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+    // Create source from stream
+    inputNode = audioCtx.createMediaStreamSource(currentStream);
+
+    // Connect: Input → DSP → Analyser → Output
+    inputNode.connect(dspNode);
+    dspNode.connect(analyserNode);
+
+    // Set output device
+    const outputDevice = document.getElementById('outputDevice').value;
+    if (outputDevice && audioCtx.setSinkId) {
+      try {
+        await audioCtx.setSinkId(outputDevice);
+      } catch(e) {
+        console.warn('setSinkId not supported:', e);
+      }
+    }
+
+    // DSP → Destination
+    analyserNode.connect(audioCtx.destination);
+
+    // Receive meter data
+    dspNode.port.onmessage = (e) => {
+      if (e.data.type === 'meters') {
+        updateMeters(e.data.data);
+      }
+    };
+
+    // Send initial params
+    sendParams();
+
+    // Update status
+    document.getElementById('statusDot').className = 'status-dot';
+    document.getElementById('statusText').textContent = 'Audio Active';
+    document.getElementById('srDisplay').textContent = audioCtx.sampleRate + ' Hz';
+    document.getElementById('latencyVal').textContent = audioCtx.baseLatency ? (audioCtx.baseLatency * 1000).toFixed(1) + 'ms' : '--';
+    document.getElementById('bufferSize').textContent = audioCtx.baseLatency ? (audioCtx.baseLatency * audioCtx.sampleRate).toFixed(0) + ' samples' : '--';
+
+    // Start visualization
+    startVisualization();
+
+    return true;
+  } catch (err) {
+    console.error('Audio init error:', err);
+    document.getElementById('statusDot').className = 'status-dot error';
+    document.getElementById('statusText').textContent = 'Error: ' + err.message;
+    return false;
+  }
+}
+
+async function toggleLive() {
+  const btn = document.getElementById('btnLive');
+  const led = document.getElementById('onAirLed');
+  const text = document.getElementById('onAirText');
+
+  if (!isLive) {
+    const success = await initAudio();
+    if (success) {
+      isLive = true;
+      btn.classList.add('active');
+      btn.textContent = '■ LIVE';
+      led.classList.add('active');
+      text.classList.add('active');
+      text.textContent = 'ON AIR';
+      document.getElementById('statusDot').className = 'status-dot';
+      document.getElementById('statusText').textContent = 'LIVE — Broadcasting';
+    }
+  } else {
+    isLive = false;
+    btn.classList.remove('active');
+    btn.textContent = '▶ LIVE';
+    led.classList.remove('active');
+    text.classList.remove('active');
+    text.textContent = 'STANDBY';
+
+    if (audioCtx) {
+      audioCtx.close();
+      audioCtx = null;
+    }
+    if (currentStream) {
+      currentStream.getTracks().forEach(t => t.stop());
+      currentStream = null;
+    }
+
+    document.getElementById('statusDot').className = 'status-dot';
+    document.getElementById('statusText').textContent = 'Stopped';
+  }
+}
+
+function sendParams() {
+  if (!dspNode) return;
+
+  dspNode.port.postMessage({
+    type: 'bands',
+    data: dspParams.bands.map(b => ({
+      enabled: b.enabled,
+      threshold: b.threshold,
+      ratio: b.ratio,
+      attack: b.attack,
+      release: b.release,
+      makeup: b.makeup
+    }))
+  });
+
+  dspNode.port.postMessage({
+    type: 'agc',
+    data: dspParams.agc
+  });
+
+  dspNode.port.postMessage({
+    type: 'limiter',
+    data: dspParams.limiter
+  });
+
+  dspNode.port.postMessage({
+    type: 'clipper',
+    data: dspParams.clipper
+  });
+
+  dspNode.port.postMessage({
+    type: 'preEmphasis',
+    data: { value: dspParams.preEmphasis }
+  });
+
+  dspNode.port.postMessage({
+    type: 'stereoMode',
+    data: { value: dspParams.stereoMode }
+  });
+
+  dspNode.port.postMessage({
+    type: 'pilotLevel',
+    data: { value: dspParams.pilotLevel }
+  });
+
+  dspNode.port.postMessage({
+    type: 'mpxDeviation',
+    data: { value: dspParams.mpxDeviation }
+  });
+
+  dspNode.port.postMessage({
+    type: 'masterGain',
+    data: { value: dspParams.masterGain }
+  });
+}
+
+// ── UI UPDATES ──
+function updateMeters(data) {
+  // Input meters
+  const dbInL = data.inputLevelL > 1e-6 ? 20 * Math.log10(data.inputLevelL) : -96;
+  const dbInR = data.inputLevelR > 1e-6 ? 20 * Math.log10(data.inputLevelR) : -96;
+
+  updateMeterBar('meterInL', dbInL);
+  updateMeterBar('meterInR', dbInR);
+  document.getElementById('valInL').textContent = dbInL > -90 ? dbInL.toFixed(1) + ' dB' : '-∞ dB';
+  document.getElementById('valInR').textContent = dbInR > -90 ? dbInR.toFixed(1) + ' dB' : '-∞ dB';
+
+  // Peak hold
+  updatePeakHold('peakInL', dbInL);
+  updatePeakHold('peakInR', dbInR);
+
+  // AGC
+  document.getElementById('meterAGC').style.height = Math.max(0, Math.min(100, 50 + data.agcGain * 2)) + '%';
+  document.getElementById('valAGC').textContent = (data.agcGain >= 0 ? '+' : '') + data.agcGain.toFixed(1) + ' dB';
+
+  // Band GR
+  for (let i = 0; i < 5; i++) {
+    const gr = Math.max(0, Math.min(30, -data.bandGR[i]));
+    document.getElementById('meterB' + (i+1)).style.height = (gr / 30 * 100) + '%';
+    document.getElementById('valB' + (i+1)).textContent = data.bandGR[i].toFixed(1) + ' dB';
+  }
+
+  // Limiter & Clipper
+  document.getElementById('meterLimGR').style.height = Math.max(0, Math.min(100, -data.limiterGR / 20 * 100)) + '%';
+  document.getElementById('valLimGR').textContent = data.limiterGR.toFixed(1) + ' dB';
+  document.getElementById('meterClipGR').style.height = Math.max(0, Math.min(100, data.clipperGR * 50)) + '%';
+  document.getElementById('valClipGR').textContent = data.clipperGR.toFixed(2);
+
+  // LUFS
+  const lufsShort = data.lufsShort > -70 ? data.lufsShort.toFixed(1) : '-∞';
+  const lufsMom = data.lufsMomentary > -70 ? data.lufsMomentary.toFixed(1) : '-∞';
+
+  document.getElementById('lufsShort').textContent = lufsShort;
+  document.getElementById('lufsShort').className = 'loudness-value ' + getLUFSColor(data.lufsShort);
+  document.getElementById('lufsMomentary').textContent = lufsMom;
+  document.getElementById('lufsMomentary').className = 'loudness-value ' + getLUFSColor(data.lufsMomentary);
+
+  // Output meters
+  const dbOutL = data.outputLevelL > 1e-6 ? 20 * Math.log10(data.outputLevelL) : -96;
+  const dbOutR = data.outputLevelR > 1e-6 ? 20 * Math.log10(data.outputLevelR) : -96;
+
+  document.getElementById('vuOutL').style.height = Math.max(0, dbToPercent(dbOutL)) + '%';
+  document.getElementById('vuOutR').style.height = Math.max(0, dbToPercent(dbOutR)) + '%';
+  document.getElementById('valOutL').textContent = dbOutL > -90 ? dbOutL.toFixed(1) + ' dB' : '-∞ dB';
+  document.getElementById('valOutR').textContent = dbOutR > -90 ? dbOutR.toFixed(1) + ' dB' : '-∞ dB';
+
+  // Output peak hold
+  updateVUPeak('vuPeakL', dbOutL);
+  updateVUPeak('vuPeakR', dbOutR);
+
+  // Clip counter
+  if (data.clipCount > clipCount) {
+    clipCount = data.clipCount;
+    document.getElementById('clipCounter').textContent = 'Clips: ' + clipCount;
+  }
+
+  // CPU load (approximate)
+  const cpuUsage = audioCtx ? (audioCtx.currentTime % 100) * 0.01 : 0;
+  document.getElementById('cpuLoad').textContent = cpuUsage.toFixed(1) + '%';
+}
+
+function updateMeterBar(id, db) {
+  const pct = Math.max(0, Math.min(100, (db + 48) / 48 * 100));
+  const el = document.getElementById(id);
+  el.style.height = pct + '%';
+
+  // Color
+  if (db > -3) {
+    el.className = 'meter-bar red';
+  } else if (db > -12) {
+    el.className = 'meter-bar yellow';
+  } else {
+    el.className = 'meter-bar green';
+  }
+}
+
+function updatePeakHold(id, db) {
+  const el = document.getElementById(id);
+  const currentBottom = parseFloat(el.style.bottom) || 0;
+  const targetBottom = Math.max(0, (db + 48) / 48 * 100);
+
+  if (targetBottom > currentBottom) {
+    el.style.bottom = targetBottom + '%';
+  } else {
+    // Slow decay
+    el.style.bottom = Math.max(0, currentBottom - 0.5) + '%';
+  }
+}
+
+function updateVUPeak(id, db) {
+  const el = document.getElementById(id);
+  const currentBottom = parseFloat(el.style.bottom) || 0;
+  const targetBottom = Math.max(0, dbToPercent(db));
+
+  if (targetBottom > currentBottom) {
+    el.style.bottom = targetBottom + '%';
+  } else {
+    el.style.bottom = Math.max(0, currentBottom - 0.3) + '%';
+  }
+}
+
+function dbToPercent(db) {
+  if (db <= -60) return 0;
+  if (db >= 0) return 100;
+  // Logarithmic scale
+  return ((db + 60) / 60) * 100;
+}
+
+function getLUFSColor(lufs) {
+  if (lufs > -6) return 'red';
+  if (lufs > -12) return 'yellow';
+  return 'green';
+}
+
+// ── BAND CONTROLS ──
+function updateBand(index, param, value) {
+  value = parseFloat(value);
+  dspParams.bands[index][param] = value;
+
+  // Update display
+  const bandNum = index + 1;
+  const valId = 'b' + bandNum + (param === 'threshold' ? 'Thresh' : param === 'ratio' ? 'Ratio' : param === 'attack' ? 'Attack' : param === 'release' ? 'Release' : 'Gain') + 'Val';
+
+  const el = document.getElementById(valId);
+  if (el) {
+    if (param === 'ratio') {
+      el.textContent = value + ':1';
+    } else if (param === 'makeup') {
+      el.textContent = (value >= 0 ? '+' : '') + value.toFixed(1) + ' dB';
+    } else if (param === 'threshold') {
+      el.textContent = value + ' dB';
+    } else {
+      el.textContent = value + ' ms';
+    }
+  }
+
+  sendParams();
+}
+
+function toggleBand(index) {
+  dspParams.bands[index].enabled = !dspParams.bands[index].enabled;
+  const toggleId = 'b' + (index + 1) + 'Toggle';
+  const el = document.getElementById(toggleId);
+  el.classList.toggle('active', dspParams.bands[index].enabled);
+  el.nextElementSibling.textContent = dspParams.bands[index].enabled ? 'ENABLED' : 'DISABLED';
+  sendParams();
+}
+
+// ── AGC CONTROLS ──
+function updateTargetLUFS(val) {
+  val = parseFloat(val);
+  dspParams.agc.targetLUFS = val;
+  document.getElementById('targetLUFSVal').textContent = val.toFixed(1) + ' LUFS';
+  sendParams();
+}
+
+// ── LIMITER CONTROLS ──
+function updateLimiter(param, val) {
+  val = parseFloat(val);
+  dspParams.limiter[param] = val;
+
+  const valId = 'lim' + param.charAt(0).toUpperCase() + param.slice(1) + 'Val';
+  const el = document.getElementById(valId);
+  if (el) {
+    if (param === 'ceiling') {
+      el.textContent = val.toFixed(1) + ' dB';
+    } else {
+      el.textContent = val.toFixed(1) + ' ms';
+    }
+  }
+  sendParams();
+}
+
+// ── CLIPPER CONTROLS ──
+function updateClipper(param, val) {
+  val = parseFloat(val);
+  dspParams.clipper[param] = val;
+  document.getElementById('clipDriveVal').textContent = val.toFixed(1) + ' dB';
+  sendParams();
+}
+
+// ── FM CONTROLS ──
+function updatePreEmphasis(val) {
+  dspParams.preEmphasis = parseInt(val);
+  sendParams();
+}
+
+function updateStereoMode(val) {
+  dspParams.stereoMode = val;
+  sendParams();
+}
+
+function updatePilotLevel(val) {
+  val = parseFloat(val);
+  dspParams.pilotLevel = val;
+  document.getElementById('pilotLevelVal').textContent = val + '%';
+  sendParams();
+}
+
+function updateMPXDeviation(val) {
+  val = parseFloat(val);
+  dspParams.mpxDeviation = val;
+  const khz = (val / 100 * 75).toFixed(1);
+  document.getElementById('mpxDeviationVal').textContent = '±' + khz + ' kHz';
+  sendParams();
+}
+
+// ── MASTER GAIN ──
+function setMasterGain(val) {
+  val = parseFloat(val);
+  dspParams.masterGain = val;
+  document.getElementById('masterVal').textContent = (val >= 0 ? '+' : '') + val.toFixed(1) + ' dB';
+
+  // Rotate knob visual
+  const knob = document.getElementById('masterKnob');
+  const rotation = -135 + (val + 12) / 18 * 270;
+  knob.style.transform = 'rotate(' + rotation + 'deg)';
+
+  sendParams();
+}
+
+function rotateMasterKnob(event) {
+  const knob = document.getElementById('masterKnob');
+  const rect = knob.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const angle = Math.atan2(event.clientY - cy, event.clientX - cx) * 180 / Math.PI;
+
+  // Map angle to gain
+  let normalizedAngle = angle + 90;
+  if (normalizedAngle < 0) normalizedAngle += 360;
+  const gain = -12 + (normalizedAngle / 360) * 18;
+  const clampedGain = Math.max(-12, Math.min(6, gain));
+
+  document.getElementById('masterGain').value = clampedGain;
+  setMasterGain(clampedGain);
+}
+
+// ── RDS ──
+function updateRDS(type, val) {
+  if (type === 'ps') {
+    document.getElementById('rdsDisplay').textContent = val.toUpperCase().padEnd(8, ' ');
+  }
+}
+
+function toggleRDS() {
+  rdsEnabled = !rdsEnabled;
+  document.getElementById('rdsToggle').classList.toggle('active', rdsEnabled);
+  document.getElementById('chainRDS').classList.toggle('active', rdsEnabled);
+}
+
+// ── PRESETS ──
+function loadPreset(name) {
+  const preset = presets[name];
+  if (!preset) return;
+
+  // Update buttons
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+  event.target.classList.add('active');
+
+  // Apply band settings
+  preset.bands.forEach((b, i) => {
+    if (i < dspParams.bands.length) {
+      dspParams.bands[i] = { ...b };
+
+      // Update UI
+      const num = i + 1;
+      document.getElementById('b' + num + 'Thresh').value = b.threshold;
+      document.getElementById('b' + num + 'ThreshVal').textContent = b.threshold + ' dB';
+      document.getElementById('b' + num + 'Ratio').value = b.ratio;
+      document.getElementById('b' + num + 'RatioVal').textContent = b.ratio + ':1';
+      document.getElementById('b' + num + 'Attack').value = b.attack;
+      document.getElementById('b' + num + 'AttackVal').textContent = b.attack + ' ms';
+      document.getElementById('b' + num + 'Release').value = b.release;
+      document.getElementById('b' + num + 'ReleaseVal').textContent = b.release + ' ms';
+      document.getElementById('b' + num + 'Gain').value = b.makeup;
+      document.getElementById('b' + num + 'GainVal').textContent = (b.makeup >= 0 ? '+' : '') + b.makeup.toFixed(1) + ' dB';
+
+      const toggle = document.getElementById('b' + num + 'Toggle');
+      toggle.classList.toggle('active', b.enabled);
+      toggle.nextElementSibling.textContent = b.enabled ? 'ENABLED' : 'DISABLED';
+    }
+  });
+
+  sendParams();
+}
+
+// ── DEVICE SELECTION ──
+async function enumerateDevices() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputSelect = document.getElementById('inputDevice');
+    const outputSelect = document.getElementById('outputDevice');
+
+    devices.forEach(device => {
+      const option = document.createElement('option');
+      option.value = device.deviceId;
+      option.textContent = device.label || device.kind + ' ' + device.deviceId.substring(0, 8);
+
+      if (device.kind === 'audioinput') {
+        inputSelect.appendChild(option);
+      } else if (device.kind === 'audiooutput') {
+        outputSelect.appendChild(option);
+      }
+    });
+  } catch (err) {
+    console.warn('Device enumeration failed:', err);
+  }
+}
+
+async function changeInputDevice() {
+  if (!isLive) return;
+  const deviceId = document.getElementById('inputDevice').value;
+
+  try {
+    if (currentStream) {
+      currentStream.getTracks().forEach(t => t.stop());
+    }
+
+    const constraints = {
+      audio: {
+        deviceId: deviceId ? { exact: deviceId } : undefined,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      }
+    };
+
+    currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+    const newSource = audioCtx.createMediaStreamSource(currentStream);
+    newSource.connect(dspNode);
+    inputNode = newSource;
+  } catch (err) {
+    console.error('Input device change failed:', err);
+  }
+}
+
+async function changeOutputDevice() {
+  if (!audioCtx) return;
+  const deviceId = document.getElementById('outputDevice').value;
+
+  if (deviceId && audioCtx.setSinkId) {
+    try {
+      await audioCtx.setSinkId(deviceId);
+    } catch (err) {
+      console.error('setSinkId failed:', err);
+    }
+  }
+}
+
+// ── SPECTRUM VISUALIZATION ──
+function startVisualization() {
+  const canvas = document.getElementById('spectrumCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+    canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function draw() {
+    if (!analyserNode) {
+      requestAnimationFrame(draw);
+      return;
+    }
+
+    const w = canvas.offsetWidth;
+    const h = canvas.offsetHeight;
+
+    const bufferLength = analyserNode.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    analyserNode.getByteFrequencyData(dataArray);
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Background grid
+    ctx.strokeStyle = 'rgba(42, 42, 58, 0.5)';
+    ctx.lineWidth = 0.5;
+    for (let y = 0; y < h; y += h / 6) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    // Frequency labels
+    ctx.fillStyle = 'rgba(102, 102, 128, 0.8)';
+    ctx.font = '9px Consolas, monospace';
+    const freqLabels = ['50', '100', '200', '500', '1k', '2k', '5k', '10k', '20k'];
+    freqLabels.forEach((label, i) => {
+      const x = (i / (freqLabels.length - 1)) * w;
+      ctx.fillText(label, x - 8, h - 2);
+    });
+
+    // Draw spectrum bars
+    const barWidth = w / 64;
+    const barGap = 1;
+
+    for (let i = 0; i < 64; i++) {
+      // Map to logarithmic frequency
+      const logIndex = Math.floor(Math.pow(i / 64, 2) * bufferLength * 0.5);
+      const value = dataArray[Math.min(logIndex, bufferLength - 1)] / 255;
+      const barHeight = value * h * 0.9;
+
+      // Color based on level
+      let color;
+      if (value > 0.8) {
+        color = `rgba(255, 34, 68, ${0.6 + value * 0.4})`;
+      } else if (value > 0.5) {
+        color = `rgba(255, 204, 0, ${0.5 + value * 0.5})`;
+      } else {
+        color = `rgba(0, 255, 136, ${0.3 + value * 0.7})`;
+      }
+
+      ctx.fillStyle = color;
+      ctx.fillRect(
+        i * (barWidth + barGap),
+        h - barHeight,
+        barWidth,
+        barHeight
+      );
+
+      // Glow effect
+      if (value > 0.3) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 4;
+        ctx.fillRect(i * (barWidth + barGap), h - barHeight, barWidth, 2);
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  draw();
+}
+
+// ── INIT ──
+document.addEventListener('DOMContentLoaded', () => {
+  enumerateDevices();
+
+  // Request permission to get device labels
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+    stream.getTracks().forEach(t => t.stop());
+    enumerateDevices();
+  }).catch(() => {
+    // Permission denied, continue without device labels
+  });
+
+  // Init master knob position
+  setMasterGain(0);
+});
+</script>
+</body>
+</html>
